@@ -145,7 +145,8 @@
 ```text
 .
 ├── README.md       # ภาพรวม สถาปัตยกรรม และสถานะโครงการ
-├── docs/           # Design notes, workflow, budget และ references
+├── docs/           # Current project plan, subsystem plans, references and test records
+├── archive/        # Preserved legacy design documents
 ├── hardware/       # Circuit, PCB, CAD และ Bill of Materials
 ├── software/       # Source code และ ArduPilot parameters/configuration
 ├── tests/          # Test procedures, logs และ analysis scripts
@@ -155,8 +156,10 @@
 ควรแยกเอกสารการออกแบบ ข้อมูลการทดสอบ และไฟล์ต้นฉบับของฮาร์ดแวร์ออกจากกันอย่างชัดเจน ไฟล์ผลการทดลองขนาดใหญ่หรือข้อมูลที่ยังไม่ผ่านการคัดกรองไม่ควรเพิ่มลง Git โดยตรง
 
 เอกสารที่เกี่ยวข้อง:
-- [Final Workflow — Tethered UAV](docs/final-workflow.md)
-- [Previous Mechanical Design — Quadcopter 3D](docs/mechanical-design.md)
+- [Project Work Plan and Timeline](docs/project-work-plan.md)
+- [Wireless Inter-Node Communication Plan](docs/wireless-inter-node-communication.md)
+- [Legacy Quadcopter Design Archive](archive/legacy-design/README.md)
+- [References](docs/references.md)
 
 ## 8. Wireless Inter-Node Communication Payload
 
