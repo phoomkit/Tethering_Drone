@@ -158,7 +158,17 @@
 - [Final Workflow — Tethered UAV](docs/final-workflow.md)
 - [Previous Mechanical Design — Quadcopter 3D](docs/mechanical-design.md)
 
-## 8. Open Engineering Items
+## 8. Wireless Inter-Node Communication Payload
+
+The project is also planning a wireless communication function in which the tethered UAV hovers in a stationary position and carries an airborne communication node. Multiple devices deployed at different ground locations will act as other nodes in the network. The intended system-level function is to support communication and data exchange between nodes, with the airborne node helping to support communication or data forwarding where appropriate.
+
+The current concept includes text messages and digital file exchange, including images. Video transfer may be evaluated later depending on the selected hardware and measured network performance. The communication payload is separate from the UAV flight-control and telemetry system.
+
+At this planning stage, no communication module, wireless protocol, network topology, or routing method has been selected. These decisions will be made during detailed design.
+
+See [Wireless Inter-Node Communication Plan](docs/wireless-inter-node-communication.md) for the current concept, intended functions, evaluation items, and next steps.
+
+## 9. Open Engineering Items
 
 ประเด็นต่อไปนี้ต้องได้รับการยืนยันก่อนสรุปแบบและเข้าสู่การทดสอบขั้นถัดไป
 
