@@ -36,6 +36,80 @@ Tether input protection
 
 This diagram expresses functional blocks only. The final circuit may differ after the converter, protection devices, battery interface, and power-distribution hardware are selected.
 
+
+## 1.1 Detailed System Architecture Diagram
+
+The following diagram records the current system-level concept, including the ground station, tether power path, onboard power distribution, flight controller, and telemetry link.
+
+> **Engineering status:** This is a conceptual block diagram, not a verified wiring schematic. The Ideal-Diode arrangement, source-priority behaviour, PM02 V3.2 ratings, DC-DC continuous output capability, cable gauge, and all connector pinouts must be confirmed before hardware is connected. Values shown are current design targets or candidates unless supported by test evidence.
+
+```text
+================================================================================
+                        [ GROUND STATION ]
+================================================================================
+   +---------------------------+             +-----------------------------+
+   |   Switching PSU (48 V)    |             |  Ground Control Station     |
+   |  (Current Limit / E-Stop) |             |  (Mission Planner / QGC)    |
+   +-------------+-------------+             +--------------+--------------+
+                 |                                          ^
+                 | 48 V DC tether power                     | Wireless telemetry
+                 | (14–16 AWG candidate, ~10–14 A estimate) | (433/915 MHz candidate)
+                 | [Strain relief / load restraint]         |
+=================+==========================================+===================
+                 |                                          |
+                 v                                          |
+   +---------------------------+                            |
+   | DC-DC Step-Down Converter |                            |
+   |  48 V -> 15.8–16.0 V      |                            |
+   |  (60 A+, ~800 W+ target)  |                            |
+   +-------------+-------------+                            |
+                 |                                          |
+                 v                                          |
+   +---------------------------+       +--------------------+------+
+   |   Ideal Diode #1 (60 A)   |       | Ideal Diode #2 (60 A)     |
+   |  (Reverse-current block)  |       | (Reverse-current block)   |
+   +-------------+-------------+       +--------------------+------+
+                 |                                          ^
+                 +---------------------+--------------------+
+                                       |
+                        [ Main DC Bus: approximately 14.8–16.0 V ]
+                        [ 4S 2,300 mAh LiPo backup source ]
+                                       |
+                 +---------------------+--------------------+
+                 |                                          |
+                 v                                          v
+   +---------------------------+             +-----------------------------+
+   | S550 Frame PDB            |             | Power Module (PM02 V3.2)     |
+   | (+ bus capacitor,         |             | - Regulated FC supply       |
+   |  preliminary 1,000–2,200  |             | - Voltage/current sensing   |
+   |  uF candidate)            |             +--------------+--------------+
+   +-------------+-------------+                            | 6-pin POWER
+                 |                                          v
+                 v                            +-----------------------------+
+   +---------------------------+              | Pixhawk 2.4.8               |
+   | ESC x 6 -> Motor x 6      |<--- PWM -----| - Flight Controller         |
+   | (920 kV; 9–10 in props)   |              | - DataFlash Log (.bin)      |
+   +---------------------------+              +--------------+--------------+
+                                                            |
+                                                            v
+                                             +-----------------------------+
+                                             | Telemetry Radio (433/915 MHz)|
+                                             +-----------------------------+
+================================================================================
+                           [ AIRCRAFT ]
+================================================================================
+```
+
+**Diagram notes**
+
+- The 14–16 AWG tether conductor, 10–14 A tether current, 60 A+ DC-DC output, 800 W+ power, Ideal-Diode module ratings, capacitor value, and telemetry band are preliminary design values/candidates. Verify them against the final component datasheets and measured loads.
+- The 4S LiPo is a backup source concept. The stated 15.2–15.6 V storage range is not a guaranteed source-priority setting. A fully charged 4S pack can exceed the DC-DC bus voltage; the final OR-ing topology must prevent unintended back-feed and must be bench-tested.
+- Confirm the PM02 V3.2 output voltage, continuous current capability, sensing range, and Pixhawk connector pinout from its exact documentation. Do not assume that its rating defines the current capacity of the propulsion bus.
+- Confirm that the PDB, ESCs, motors, capacitor, and DC-DC converter are compatible with the actual bus voltage and transient conditions.
+- Keep the high-current tether power wiring physically and electrically distinct from the low-voltage telemetry and flight-controller signal wiring.
+- Perform initial failover tests on a protected bench with a representative load. Do not use an intentional in-flight tether power cut as the first or routine test.
+
+
 ## 2. Ground Station
 
 The ground-side system is expected to include:
