@@ -1,202 +1,186 @@
-# Wiring and Power Integration Guide
+# คู่มือการเดินสายและการบูรณาการระบบจ่ายกำลังไฟฟ้า
 
-> **Status:** Preliminary system-level wiring concept. This is not a build-ready wiring diagram. Final connections, wire gauges, protection ratings, connector pinouts, and component compatibility must be confirmed from the selected hardware datasheets and reviewed before energizing the system.
+> **สถานะเอกสาร:** แนวคิดการเดินสายระดับระบบขั้นต้น เอกสารนี้ยังไม่ใช่แผนผังการเดินสายที่พร้อมนำไปประกอบจริง การเชื่อมต่อขั้นสุดท้าย ขนาดสายไฟ พิกัดอุปกรณ์ป้องกัน ผังขั้วต่อ และความเข้ากันได้ของอุปกรณ์ ต้องตรวจสอบจากเอกสารข้อมูลของฮาร์ดแวร์ที่เลือกใช้และผ่านการทบทวนก่อนจ่ายไฟให้ระบบ
 
-## 1. System Power Path
+## 1. สถาปัตยกรรมระบบ
 
-The current power architecture under evaluation is:
+แผนผังต่อไปนี้แสดงแนวคิดระบบในปัจจุบัน ตั้งแต่สถานีภาคพื้นดิน เส้นทางจ่ายกำลังผ่านสาย Tether การกระจายกำลังบนอากาศยาน ไปจนถึง Flight Controller และลิงก์ Telemetry
 
-```text
-GROUND STATION
-48 V DC Power Supply
-  ├─ Input protection / current limit
-  ├─ Emergency stop (E-Stop)
-  └─ Tether power output
-          │
-          │  48 V DC tether (candidate: 14–16 AWG; not yet validated)
-          ▼
-AIRBORNE POWER SYSTEM
-Tether input protection
-          │
-          ▼
-48 V-to-15.8/16.0 V DC-DC converter
-          │
-          ├──────── Main source path ── Ideal-Diode / OR-ing stage ──┐
-          │                                                         │
-4S LiPo backup ── battery protection / isolation ── Ideal-Diode ────┤
-                                                                    ▼
-                                                         14.8–16 V DC bus
-                                                                    │
-                                             ┌──────────────────────┴──────────────┐
-                                             ▼                                     ▼
-                                     S550 propulsion PDB                 PM02 V3.2 / FC supply
-                                             │                                     │
-                                      Six ESCs and motors                   Pixhawk 2.4.8
-```
-
-This diagram expresses functional blocks only. The final circuit may differ after the converter, protection devices, battery interface, and power-distribution hardware are selected.
-
-
-## 1.1 Detailed System Architecture Diagram
-
-The following diagram records the current system-level concept, including the ground station, tether power path, onboard power distribution, flight controller, and telemetry link.
-
-> **Engineering status:** This is a conceptual block diagram, not a verified wiring schematic. The Ideal-Diode arrangement, source-priority behaviour, PM02 V3.2 ratings, DC-DC continuous output capability, cable gauge, and all connector pinouts must be confirmed before hardware is connected. Values shown are current design targets or candidates unless supported by test evidence.
+> **สถานะทางวิศวกรรม:** แผนผังนี้เป็น Block Diagram เชิงแนวคิด ไม่ใช่วงจรการเดินสายที่ผ่านการยืนยันแล้ว การจัดวาง Ideal Diode พฤติกรรมการเลือกแหล่งจ่าย พิกัดของ PM02 V3.2 ความสามารถในการจ่ายกระแสต่อเนื่องของ DC-DC ขนาดสายไฟ และผังขั้วต่อทั้งหมด ต้องได้รับการตรวจสอบก่อนเชื่อมต่อฮาร์ดแวร์ ตัวเลขที่แสดงเป็นค่าเป้าหมายในการออกแบบหรือค่าที่อยู่ระหว่างพิจารณา เว้นแต่จะมีผลการทดสอบยืนยัน
 
 ```text
 ================================================================================
-                        [ GROUND STATION ]
+                    [ สถานีภาคพื้นดิน (GROUND STATION) ]
 ================================================================================
    +---------------------------+             +-----------------------------+
    |   Switching PSU (48 V)    |             |  Ground Control Station     |
-   |  (Current Limit / E-Stop) |             |  (Mission Planner / QGC)    |
+   | (จำกัดกระแส / E-Stop)     |             |  (Mission Planner / QGC)    |
    +-------------+-------------+             +--------------+--------------+
                  |                                          ^
-                 | 48 V DC tether power                     | Wireless telemetry
-                 | (14–16 AWG candidate, ~10–14 A estimate) | (433/915 MHz candidate)
-                 | [Strain relief / load restraint]         |
+                 | กำลังไฟฟ้า 48 V DC ผ่านสาย Tether         | Wireless Telemetry
+                 | (14–16 AWG: ค่าที่อยู่ระหว่างพิจารณา)     | (433/915 MHz: ตัวเลือก)
+                 | (กระแสประมาณ 10–14 A: ค่าประมาณ)         |
+                 | [ระบบรับแรงดึงและยึดสาย]                  |
 =================+==========================================+===================
                  |                                          |
                  v                                          |
    +---------------------------+                            |
    | DC-DC Step-Down Converter |                            |
    |  48 V -> 15.8–16.0 V      |                            |
-   |  (60 A+, ~800 W+ target)  |                            |
+   |  (เป้าหมาย 60 A+, ~800 W+) |                            |
    +-------------+-------------+                            |
                  |                                          |
                  v                                          |
    +---------------------------+       +--------------------+------+
    |   Ideal Diode #1 (60 A)   |       | Ideal Diode #2 (60 A)     |
-   |  (Reverse-current block)  |       | (Reverse-current block)   |
+   | (ป้องกันกระแสไหลย้อน)     |       | (ป้องกันกระแสไหลย้อน)    |
    +-------------+-------------+       +--------------------+------+
                  |                                          ^
                  +---------------------+--------------------+
                                        |
-                        [ Main DC Bus: approximately 14.8–16.0 V ]
-                        [ 4S 2,300 mAh LiPo backup source ]
+                      [ บัสไฟฟ้ากระแสตรงหลักประมาณ 14.8–16.0 V ]
+                      [ แบตเตอรี่สำรอง LiPo 4S 2,300 mAh ]
                                        |
                  +---------------------+--------------------+
                  |                                          |
                  v                                          v
    +---------------------------+             +-----------------------------+
    | S550 Frame PDB            |             | Power Module (PM02 V3.2)     |
-   | (+ bus capacitor,         |             | - Regulated FC supply       |
-   |  preliminary 1,000–2,200  |             | - Voltage/current sensing   |
-   |  uF candidate)            |             +--------------+--------------+
-   +-------------+-------------+                            | 6-pin POWER
-                 |                                          v
-                 v                            +-----------------------------+
-   +---------------------------+              | Pixhawk 2.4.8               |
-   | ESC x 6 -> Motor x 6      |<--- PWM -----| - Flight Controller         |
-   | (920 kV; 9–10 in props)   |              | - DataFlash Log (.bin)      |
-   +---------------------------+              +--------------+--------------+
-                                                            |
-                                                            v
-                                             +-----------------------------+
-                                             | Telemetry Radio (433/915 MHz)|
-                                             +-----------------------------+
+   | (+ ตัวเก็บประจุบนบัส      |             | - จ่ายไฟที่ผ่านการควบคุม    |
+   |  1,000–2,200 µF: ค่าขั้นต้น)|            |   ให้ Flight Controller     |
+   +-------------+-------------+             | - วัดแรงดัน/กระแส           |
+                 |                           +--------------+--------------+
+                 v                                          | POWER 6-pin
+   +---------------------------+                            v
+   | ESC x 6 -> Motor x 6      |              +-----------------------------+
+   | (920 kV; ใบพัด 9–10 นิ้ว) |<--- PWM -----| Pixhawk 2.4.8               |
+   +---------------------------+              | - Flight Controller         |
+                                              | - DataFlash Log (.bin)      |
+                                              +--------------+--------------+
+                                                             |
+                                                             v
+                                              +-----------------------------+
+                                              | Telemetry Radio (433/915 MHz)|
+                                              +-----------------------------+
 ================================================================================
-                           [ AIRCRAFT ]
+                         [ อากาศยาน (AIRCRAFT) ]
 ================================================================================
 ```
 
-**Diagram notes**
+**หมายเหตุประกอบแผนผัง**
 
-- The 14–16 AWG tether conductor, 10–14 A tether current, 60 A+ DC-DC output, 800 W+ power, Ideal-Diode module ratings, capacitor value, and telemetry band are preliminary design values/candidates. Verify them against the final component datasheets and measured loads.
-- The 4S LiPo is a backup source concept. The stated 15.2–15.6 V storage range is not a guaranteed source-priority setting. A fully charged 4S pack can exceed the DC-DC bus voltage; the final OR-ing topology must prevent unintended back-feed and must be bench-tested.
-- Confirm the PM02 V3.2 output voltage, continuous current capability, sensing range, and Pixhawk connector pinout from its exact documentation. Do not assume that its rating defines the current capacity of the propulsion bus.
-- Confirm that the PDB, ESCs, motors, capacitor, and DC-DC converter are compatible with the actual bus voltage and transient conditions.
-- Keep the high-current tether power wiring physically and electrically distinct from the low-voltage telemetry and flight-controller signal wiring.
-- Perform initial failover tests on a protected bench with a representative load. Do not use an intentional in-flight tether power cut as the first or routine test.
+- สาย Tether ขนาด 14–16 AWG กระแส 10–14 A เอาต์พุต DC-DC ระดับ 60 A+ กำลังไฟฟ้า 800 W+ พิกัด Ideal Diode ค่าความจุตัวเก็บประจุ และย่านความถี่ Telemetry ทั้งหมดเป็นค่าเบื้องต้นหรือค่าที่อยู่ระหว่างพิจารณา ต้องตรวจสอบกับเอกสารข้อมูลของอุปกรณ์ที่เลือกจริงและผลการวัดโหลด
+- แบตเตอรี่ LiPo 4S เป็นแนวคิดแหล่งจ่ายสำรอง ช่วงแรงดัน 15.2–15.6 V ที่กล่าวถึงสำหรับสถานะ Storage ไม่ใช่เงื่อนไขที่รับประกันลำดับความสำคัญของแหล่งจ่าย แบตเตอรี่ 4S ที่ชาร์จเต็มอาจมีแรงดันสูงกว่าบัสเอาต์พุตของ DC-DC ดังนั้นวงจร OR-ing ขั้นสุดท้ายต้องป้องกันกระแสไหลย้อนที่ไม่ต้องการและต้องผ่านการทดสอบบนโต๊ะทดลอง (Bench Test)
+- ตรวจสอบแรงดันเอาต์พุต ความสามารถในการจ่ายกระแสต่อเนื่อง ช่วงการวัด และผังขั้วต่อ Pixhawk ของ PM02 V3.2 จากเอกสารของรุ่นที่ใช้งานจริง ห้ามสรุปว่าพิกัดของ PM02 คือพิกัดกระแสของบัสขับเคลื่อน
+- ตรวจสอบความเข้ากันได้ของ PDB, ESC, มอเตอร์ ตัวเก็บประจุ และ DC-DC กับแรงดันบัสจริงและสภาวะแรงดันกระชาก (Transient)
+- แยกการเดินสายกำลังไฟฟ้า Tether ที่มีกระแสสูงออกจากสาย Telemetry แรงดันต่ำและสายสัญญาณของ Flight Controller ทั้งในด้านตำแหน่งติดตั้งและการเดินสาย
+- การทดสอบการสลับแหล่งจ่าย (Failover) ขั้นต้นต้องทำบนโต๊ะทดลองที่มีระบบป้องกันและใช้โหลดที่เป็นตัวแทนของการใช้งานจริง ไม่ควรใช้การตัดกำลังจาก Tether ระหว่างบินเป็นการทดสอบครั้งแรกหรือเป็นการทดสอบตามปกติ
 
+## 2. สถานีภาคพื้นดินและสาย Tether
 
-## 2. Ground Station
+### 2.1 สถานีภาคพื้นดิน (Ground Station)
 
-The ground-side system is expected to include:
+ระบบฝั่งภาคพื้นดินคาดว่าจะประกอบด้วย:
 
-- 48 V DC power supply with adequate continuous and transient power capability.
-- Input/output protection and current limiting appropriate to the selected supply.
-- Emergency shutdown that safely interrupts tether power.
-- Tether connector and strain management.
-- Independent measurement of ground-side voltage and current.
-- Ground Control Station computer and flight telemetry equipment. The telemetry link is separate from the high-current tether power path.
+- แหล่งจ่ายไฟ 48 V DC ที่รองรับกำลังไฟฟ้าต่อเนื่องและกำลังไฟฟ้าชั่วขณะได้เพียงพอ
+- ระบบป้องกันด้านอินพุต/เอาต์พุตและระบบจำกัดกระแสที่เหมาะสมกับแหล่งจ่ายที่เลือก
+- ระบบหยุดฉุกเฉิน (Emergency Stop: E-Stop) ที่สามารถตัดกำลังไฟฟ้าของสาย Tether ได้อย่างปลอดภัย
+- ขั้วต่อสาย Tether และระบบจัดการ/ยึดสาย
+- ระบบวัดแรงดันและกระแสฝั่งภาคพื้นดินแยกต่างหาก
+- คอมพิวเตอร์ Ground Control Station และอุปกรณ์รับส่ง Flight Telemetry โดยลิงก์ Telemetry ต้องแยกจากเส้นทางจ่ายกำลังไฟฟ้ากระแสสูงผ่าน Tether
 
-The PSU output rating must be selected from measured aircraft power, conversion losses, cable losses, and suitable engineering margin. Do not select the PSU based only on the preliminary 500–650 W estimate.
+พิกัดเอาต์พุตของ PSU ต้องเลือกจากกำลังไฟฟ้าที่วัดได้จริงบนอากาศยาน การสูญเสียจากการแปลงแรงดัน การสูญเสียในสาย และค่าระยะเผื่อทางวิศวกรรมที่เหมาะสม ห้ามเลือก PSU โดยอ้างอิงเพียงค่าประมาณเบื้องต้น 500–650 W
 
-## 3. Tether Cable
+### 2.2 สาย Tether
 
-The proposal's current power concept uses 48 V DC transmission. A 14–16 AWG conductor range is a candidate only; it is not a final cable specification.
+แนวคิดการส่งกำลังไฟฟ้าในปัจจุบันใช้แรงดัน 48 V DC ส่วนขนาดตัวนำ 14–16 AWG เป็นเพียงตัวเลือกเบื้องต้น ยังไม่ใช่ข้อกำหนดสายไฟขั้นสุดท้าย
 
-Before selection, calculate and document:
+ก่อนเลือกสาย ต้องคำนวณและบันทึกข้อมูลต่อไปนี้:
 
-- One-way cable length and complete current-loop length.
-- Conductor material, resistance per unit length, and temperature rating.
-- Continuous and peak tether current.
-- Voltage drop at expected and worst-case load.
-- Cable loss: `P_loss = I²R`.
-- Cable mass per metre and the airborne suspended cable mass.
-- Connector ratings, insulation, bend radius, abrasion protection, and strain relief.
-- Mechanical loads caused by cable weight, wind, and aircraft movement.
+- ความยาวสายทางเดียวและความยาวรวมของวงจรกระแสไฟฟ้า (Current Loop)
+- วัสดุตัวนำ ค่าความต้านทานต่อหน่วยความยาว และพิกัดอุณหภูมิ
+- กระแสไฟฟ้าผ่าน Tether ทั้งในสภาวะต่อเนื่องและช่วงสูงสุด
+- แรงดันตกคร่อมที่โหลดตามปกติและโหลดกรณีเลวร้ายที่สุด
+- การสูญเสียในสาย: `P_loss = I²R`
+- มวลสายต่อเมตรและมวลของสายส่วนที่แขวนอยู่กับอากาศยาน
+- พิกัดขั้วต่อ ฉนวน รัศมีการดัดโค้ง การป้องกันการเสียดสี และระบบรับแรงดึง
+- แรงทางกลจากน้ำหนักสาย ลม และการเคลื่อนที่ของอากาศยาน
 
-The tether must have a dedicated mechanical strain-relief path. Electrical connectors must not carry the primary tether tension.
+สาย Tether ต้องมีเส้นทางรับแรงทางกล (Mechanical Strain Relief) โดยเฉพาะ ขั้วต่อทางไฟฟ้าต้องไม่เป็นส่วนที่รับแรงดึงหลักของสาย
 
-## 4. Onboard DC-DC Conversion
+## 3. ระบบกำลังไฟฟ้าบนอากาศยาน
 
-The current target is conversion from 48 V DC to approximately 15.8–16.0 V DC. A 60 A or higher output target has been discussed, but the final continuous-current and power ratings must be derived from measured hover load and validated thermal performance.
+### 3.1 การแปลงแรงดันด้วย DC-DC
 
-Selection checks:
+ค่าเป้าหมายในปัจจุบันคือการแปลงแรงดันจาก 48 V DC เป็นประมาณ 15.8–16.0 V DC โดยมีการพิจารณาเอาต์พุตที่ 60 A ขึ้นไป อย่างไรก็ตาม พิกัดกระแสและกำลังไฟฟ้าต่อเนื่องขั้นสุดท้ายต้องคำนวณจากโหลดขณะ Hover ที่วัดได้จริง และยืนยันด้วยผลการทดสอบด้านอุณหภูมิ
 
-- Input operating range, including supply variation and transients.
-- Output adjustment range and regulation under dynamic load.
-- Continuous and peak current ratings at the expected cooling conditions.
-- Efficiency and heat dissipation.
-- Mass, dimensions, mounting, and vibration tolerance.
-- Input/output isolation and protection features.
-- Behaviour during start-up, shutdown, and source interruption.
+ประเด็นที่ต้องตรวจสอบในการเลือกอุปกรณ์:
 
-A converter's advertised peak rating must not be treated as its continuous airborne rating without checking the datasheet and thermal conditions.
+- ช่วงแรงดันอินพุต รวมถึงความผันผวนของแหล่งจ่ายและแรงดันชั่วขณะ
+- ช่วงการปรับแรงดันเอาต์พุตและความสามารถในการรักษาแรงดันเมื่อโหลดเปลี่ยนแปลง
+- พิกัดกระแสต่อเนื่องและกระแสสูงสุดภายใต้สภาวะระบายความร้อนที่คาดว่าจะใช้งาน
+- ประสิทธิภาพและการระบายความร้อน
+- มวล ขนาด วิธีติดตั้ง และความทนทานต่อแรงสั่นสะเทือน
+- การแยกวงจรอินพุต/เอาต์พุตและคุณสมบัติการป้องกัน
+- พฤติกรรมขณะเริ่มทำงาน หยุดทำงาน และเมื่อแหล่งจ่ายไฟฟ้าถูกขัดจังหวะ
 
-## 5. Backup Battery and OR-ing
+ห้ามนำพิกัดกำลังไฟฟ้าสูงสุด (Peak Rating) ที่ผู้ผลิตโฆษณาไว้มาใช้แทนพิกัดกำลังไฟฟ้าต่อเนื่องสำหรับการติดตั้งบนอากาศยาน โดยยังไม่ได้ตรวจสอบเอกสารข้อมูลและเงื่อนไขทางความร้อน
 
-The current concept uses a 4S 2,300 mAh LiPo backup battery and two candidate 60 A Ideal-Diode modules. The exact topology and module suitability have not been established.
+### 3.2 การกระจายกำลังไฟฟ้า
 
-Before connection, review:
+บัสกำลังไฟฟ้า 14.8–16 V มีเป้าหมายเพื่อจ่ายให้กับเส้นทางกระจายกำลังไฟฟ้า (Power Distribution) ของ S550 และ ESC ทั้ง 6 ตัว โดยต้องตรวจสอบก่อนว่าแรงดันบัสดังกล่าวอยู่ในช่วงอินพุตที่ ESC แต่ละรุ่นรองรับ
 
-1. Battery voltage over its full state-of-charge range, including maximum charged voltage and minimum permitted operating voltage.
-2. DC-DC output tolerance and dynamic response.
-3. OR-ing forward drop, current rating, thermal dissipation, reverse-current blocking, and fault behaviour.
-4. Whether either source can unintentionally charge or back-feed the other.
-5. Fuse/protection placement and battery isolation.
-6. Bus transient behaviour when the tether source is removed or restored.
-7. Whether the propulsion bus and Pixhawk supply remain within their permitted voltage limits.
+ตัวเก็บประจุบนบัส (Bus Capacitor) ที่มีการพิจารณาค่าเบื้องต้น 1,000–2,200 µF ต้องเลือกโดยพิจารณาจากแรงดันบัส พิกัดกระแส Ripple ค่า ESR การวิเคราะห์แรงดันชั่วขณะ ขั้วของตัวเก็บประจุ และตำแหน่งติดตั้ง ค่าความจุที่กล่าวถึงยังไม่ใช่การเลือกชิ้นส่วนขั้นสุดท้าย
 
-Do not assume that a nominal 15.2–15.6 V battery storage voltage guarantees the desired source priority. A fully charged 4S LiPo can reach a higher voltage than the proposed converter bus. Source priority and charging/isolation behaviour must be established by circuit design and bench measurement.
+## 4. แบตเตอรี่สำรองและวงจร OR-ing
 
-**Failover verification:** begin with a protected bench setup and representative electronic load. Record bus voltage, current, transient minimum/maximum, and Flight Controller power-rail behaviour. Do not use an intentional in-flight tether power cut as the first or routine failover test.
+แนวคิดปัจจุบันใช้แบตเตอรี่สำรอง LiPo 4S 2,300 mAh และโมดูล Ideal Diode จำนวน 2 ตัว ซึ่งมีพิกัด 60 A เป็นตัวเลือกเบื้องต้น ขณะนี้ยังไม่ได้ยืนยันโครงสร้างวงจรที่แน่นอนหรือความเหมาะสมของโมดูลดังกล่าว
 
-## 6. Power Distribution and Flight Controller
+ก่อนเชื่อมต่อ ต้องตรวจสอบประเด็นต่อไปนี้:
 
-The 14.8–16 V propulsion bus is intended to feed the S550 power-distribution path and six ESCs, subject to each ESC's allowable input-voltage range.
+1. แรงดันแบตเตอรี่ตลอดช่วงสถานะประจุ รวมถึงแรงดันสูงสุดเมื่อชาร์จเต็มและแรงดันต่ำสุดที่อนุญาตให้ใช้งาน
+2. ค่าความคลาดเคลื่อนของแรงดันเอาต์พุต DC-DC และการตอบสนองเมื่อโหลดเปลี่ยนแปลง
+3. แรงดันตกคร่อมขณะนำกระแส พิกัดกระแส การระบายความร้อน การป้องกันกระแสไหลย้อน และพฤติกรรมเมื่อเกิดความผิดปกติของ OR-ing
+4. ความเป็นไปได้ที่แหล่งจ่ายใดแหล่งจ่ายหนึ่งจะชาร์จหรือจ่ายกระแสย้อนกลับไปยังอีกแหล่งโดยไม่ตั้งใจ
+5. ตำแหน่งติดตั้งฟิวส์/อุปกรณ์ป้องกันและวิธีแยกแบตเตอรี่ออกจากวงจร
+6. พฤติกรรมแรงดันชั่วขณะของบัสเมื่อถอดหรือเชื่อมต่อแหล่งจ่ายจาก Tether กลับเข้ามา
+7. การรักษาแรงดันของบัสขับเคลื่อนและแหล่งจ่าย Pixhawk ให้อยู่ภายในขีดจำกัดที่อุปกรณ์อนุญาต
 
-The Pixhawk 2.4.8 is expected to receive regulated power and voltage/current telemetry through the PM02 V3.2 analog power module. Verify the actual PM02 output voltage/current capability, connector pinout, sensing range, calibration, and compatibility with the Pixhawk hardware revision before connection. Do not infer the current rating of the entire propulsion bus from the PM02 rating.
+ห้ามสมมติว่าแรงดันแบตเตอรี่ 15.2–15.6 V ในสถานะ Storage จะรับประกันลำดับความสำคัญของแหล่งจ่าย แบตเตอรี่ LiPo 4S ที่ชาร์จเต็มสามารถมีแรงดันสูงกว่าแรงดันบัสที่เสนอจาก DC-DC ได้ การกำหนดลำดับความสำคัญของแหล่งจ่าย รวมถึงพฤติกรรมการชาร์จและการแยกแหล่งจ่าย ต้องกำหนดจากการออกแบบวงจรและการวัดบนโต๊ะทดลอง
 
-Any bus capacitor (a preliminary 1,000–2,200 µF value has been discussed) must be selected based on bus voltage, ripple-current rating, ESR, transient analysis, polarity, and physical installation. The preliminary value is not a confirmed component selection.
+**การตรวจสอบการสลับแหล่งจ่าย (Failover Verification):** เริ่มทดสอบด้วยชุดทดลองบนโต๊ะที่มีระบบป้องกันและโหลดอิเล็กทรอนิกส์ที่เป็นตัวแทนของการใช้งานจริง บันทึกแรงดันและกระแสของบัส ค่าต่ำสุด/สูงสุดในช่วงเปลี่ยนผ่าน และพฤติกรรมของรางจ่ายไฟให้ Flight Controller ห้ามใช้การตัดกำลังจาก Tether ระหว่างบินเป็นการทดสอบ Failover ครั้งแรกหรือเป็นการทดสอบตามปกติ
 
-## 7. Pre-Energization Review Checklist
+## 5. Flight Controller และระบบตรวจวัดกำลังไฟฟ้า
 
-- [ ] Confirm exact PSU, DC-DC, battery, OR-ing, PDB, ESC, PM02, and Pixhawk models.
-- [ ] Check every device's voltage and current limits against the proposed bus.
-- [ ] Confirm polarity and connector pinout from manufacturer documentation.
-- [ ] Calculate cable resistance, voltage drop, loss, and temperature rise.
-- [ ] Confirm fuse/breaker and E-Stop ratings and placement.
-- [ ] Confirm strain relief and mechanical load path.
-- [ ] Check battery protection, isolation, and charging arrangements.
-- [ ] Review OR-ing topology and reverse-current paths.
-- [ ] Verify DC-DC output adjustment and transient behaviour on a bench.
-- [ ] Conduct staged bench tests with current limiting and a representative load.
-- [ ] Record measured voltage, current, temperatures, and abnormal behaviour.
-- [ ] Obtain supervisor/safety review before tethered flight integration.
+Pixhawk 2.4.8 คาดว่าจะได้รับไฟเลี้ยงที่ผ่านการควบคุมแรงดัน รวมถึงข้อมูลแรงดันและกระแสผ่านโมดูลวัดกำลังไฟฟ้าแบบ Analog รุ่น PM02 V3.2 ก่อนเชื่อมต่อ ต้องตรวจสอบแรงดันเอาต์พุต ความสามารถในการจ่ายกระแส ผังขั้วต่อ ช่วงการวัด การปรับเทียบ และความเข้ากันได้กับฮาร์ดแวร์ Pixhawk รุ่นที่ใช้งานจริง ห้ามใช้พิกัดของ PM02 เพื่ออนุมานพิกัดกระแสของบัสกำลังขับเคลื่อนทั้งหมด
 
-## 8. Required Test Evidence
+Pixhawk จะบันทึกข้อมูลการบินผ่าน DataFlash ในรูปแบบไฟล์ `.bin` โดยการใช้งานจริงต้องตรวจสอบการทำงานของระบบบันทึกข้อมูลและข้อมูลที่ต้องการเก็บให้ครบถ้วน
 
-For each bench or field test, record the hardware configuration, instrument model, calibration status, input/output voltage, current, cable length, load, ambient temperature, component temperatures, and test duration. Preserve raw measurements and identify any deviation from the intended setup.
+## 6. รายการตรวจสอบก่อนจ่ายไฟ
+
+- [ ] ยืนยันรุ่นของ PSU, DC-DC, แบตเตอรี่, OR-ing, PDB, ESC, PM02 และ Pixhawk ที่จะใช้งานจริง
+- [ ] ตรวจสอบขีดจำกัดแรงดันและกระแสของอุปกรณ์ทุกชิ้นให้สอดคล้องกับบัสที่ออกแบบไว้
+- [ ] ยืนยันขั้วไฟฟ้าและผังขั้วต่อจากเอกสารของผู้ผลิต
+- [ ] คำนวณความต้านทานสาย แรงดันตกคร่อม การสูญเสีย และอุณหภูมิที่เพิ่มขึ้น
+- [ ] ยืนยันพิกัดและตำแหน่งติดตั้งฟิวส์/เบรกเกอร์ และ E-Stop
+- [ ] ตรวจสอบระบบรับแรงดึงและเส้นทางรับแรงทางกลของสาย
+- [ ] ตรวจสอบการป้องกันแบตเตอรี่ การแยกวงจร และรูปแบบการชาร์จ
+- [ ] ทบทวนโครงสร้างวงจร OR-ing และเส้นทางกระแสไหลย้อน
+- [ ] ตรวจสอบการปรับแรงดันเอาต์พุตและพฤติกรรมแรงดันชั่วขณะของ DC-DC บนโต๊ะทดลอง
+- [ ] ทดสอบบนโต๊ะเป็นลำดับขั้น โดยใช้ระบบจำกัดกระแสและโหลดที่เป็นตัวแทนของการใช้งานจริง
+- [ ] บันทึกแรงดัน กระแส อุณหภูมิ และพฤติกรรมผิดปกติที่ตรวจพบ
+- [ ] ขอให้อาจารย์ที่ปรึกษาหรือผู้รับผิดชอบด้านความปลอดภัยทบทวนก่อนติดตั้งระบบเพื่อทดสอบบินแบบใช้ Tether
+
+## 7. หลักฐานและข้อมูลที่ต้องบันทึกจากการทดสอบ
+
+สำหรับการทดสอบแต่ละครั้ง ทั้งบนโต๊ะทดลองหรือภาคสนาม ให้บันทึกข้อมูลต่อไปนี้:
+
+- การจัดชุดฮาร์ดแวร์ที่ใช้ทดสอบ
+- รุ่นของเครื่องมือวัดและสถานะการสอบเทียบ
+- แรงดันและกระแสด้านอินพุต/เอาต์พุต
+- ความยาวสาย Tether
+- ลักษณะและขนาดของโหลด
+- อุณหภูมิแวดล้อมและอุณหภูมิของอุปกรณ์
+- ระยะเวลาทดสอบ
+
+เก็บรักษาข้อมูลดิบจากการวัด และระบุความแตกต่างระหว่างการติดตั้งหรือเงื่อนไขการทดสอบจริงกับรูปแบบที่วางแผนไว้ทุกครั้ง
